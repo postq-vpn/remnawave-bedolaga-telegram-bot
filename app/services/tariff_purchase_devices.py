@@ -37,6 +37,15 @@ def resolve_purchase_device_selection(
     effective = resolve_tariff_purchase_device_limit(tariff, subscription)
     configured_max = tariff.max_device_limit or settings.MAX_DEVICES_LIMIT
     maximum = min(configured_max, MAX_DEVICE_LIMIT) if configured_max > 0 else MAX_DEVICE_LIMIT
+    # При возобновлении истёкшей тарифной подписки оставшихся оплаченных дней
+    # нет, а отдельный диалог докупки устройств (/devices/price) для expired
+    # закрыт — поэтому выбор количества устройств разрешён прямо при покупке.
+    is_expired_tariff_renewal = (
+        subscription is not None
+        and not subscription.is_trial
+        and getattr(subscription, 'tariff_id', None) is not None
+        and getattr(subscription, 'status', None) == 'expired'
+    )
     reason = None
     if (
         (tariff.max_device_limit is not None and tariff.max_device_limit < 0)
@@ -47,7 +56,7 @@ def resolve_purchase_device_selection(
         reason = 'invalid_device_configuration'
     elif included == 0:
         reason = 'unlimited_devices'
-    elif subscription is not None and not subscription.is_trial:
+    elif subscription is not None and not subscription.is_trial and not is_expired_tariff_renewal:
         reason = 'existing_paid_subscription'
     elif tariff.device_price_kopeks is None or tariff.device_price_kopeks <= 0:
         reason = 'extra_devices_not_available'

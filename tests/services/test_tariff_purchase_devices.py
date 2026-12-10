@@ -54,7 +54,7 @@ def test_unlimited_tariff_cannot_be_overridden():
         resolve_purchase_device_selection(unlimited, None, 3)
 
 
-@pytest.mark.parametrize('status', ['active', 'expired', 'disabled', 'limited'])
+@pytest.mark.parametrize('status', ['active', 'disabled', 'limited'])
 def test_existing_paid_subscription_does_not_get_purchase_selector(status):
     subscription = SimpleNamespace(tariff_id=7, device_limit=4, is_trial=False, status=status)
     result = resolve_purchase_device_selection(tariff(), subscription, None)
@@ -62,6 +62,22 @@ def test_existing_paid_subscription_does_not_get_purchase_selector(status):
     assert not result.selectable
     with pytest.raises(DeviceSelectionError):
         resolve_purchase_device_selection(tariff(), subscription, 5)
+
+
+def test_expired_paid_subscription_can_select_devices_on_renewal():
+    subscription = SimpleNamespace(tariff_id=7, device_limit=4, is_trial=False, status='expired')
+    default = resolve_purchase_device_selection(tariff(), subscription, None)
+    assert default.selectable
+    assert default.effective_limit == 4
+    assert default.min_limit == 1
+    assert default.max_limit == 5
+
+    raised = resolve_purchase_device_selection(tariff(), subscription, 5)
+    assert raised.effective_limit == 5
+    lowered = resolve_purchase_device_selection(tariff(), subscription, 2)
+    assert lowered.effective_limit == 2
+    with pytest.raises(DeviceSelectionError):
+        resolve_purchase_device_selection(tariff(), subscription, 6)
 
 
 def test_trial_conversion_can_select_devices():
